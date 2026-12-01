@@ -141,7 +141,7 @@ public:
 #pragma omp critical(update_result_count)
         {
             const auto &call = read_entry.call();
-            if (call == non_host_call) {
+            if (is_non_host_call(input_summary_, call)) {
                 result_summary_.non_host_count += 1;
             } else if (call < std::numeric_limits<uint8_t>::max()) {
                 result_summary_.classified_counts[call] += 1;
