@@ -27,9 +27,15 @@ inline const std::string non_host_name{"non_host"};
 /// The outcome of calling a read against a host-only index
 enum class HostOnlyCall { host, non_host, uncalled };
 
+/// Whether a call is the host-only non_host call. Only a host-only index (a single category) makes it: with 255
+/// categories, non_host_call is also the index of the last category.
+inline bool is_non_host_call(const InputSummary &summary, const uint8_t call) {
+    return call == non_host_call and summary.num_categories() == 1;
+}
+
 /// The name printed for a call: the category name, "non_host" for a host-only non-host call, or empty for no call
 inline std::string call_name(const InputSummary &summary, const uint8_t call) {
-    if (call == non_host_call)
+    if (is_non_host_call(summary, call))
         return non_host_name;
     return summary.category_name(call);
 }

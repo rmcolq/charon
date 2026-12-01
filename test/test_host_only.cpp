@@ -92,6 +92,17 @@ TEST_CASE("the non_host call has its own name and is not a category", "[host_onl
     CHECK(call_name(summary, std::numeric_limits<uint8_t>::max()).empty());
 }
 
+TEST_CASE("with 255 categories the last category keeps its name", "[host_only]") {
+    // non_host_call is also the index of the last category of a 255-category index
+    InputSummary summary;
+    for (int i = 0; i < 255; ++i)
+        summary.categories.push_back("category" + std::to_string(i));
+    REQUIRE(summary.num_categories() == 255);
+    CHECK(non_host_call == 254);
+    CHECK_FALSE(is_non_host_call(summary, non_host_call));
+    CHECK(call_name(summary, non_host_call) == "category254");
+}
+
 // ─── charon dehost with a host-only index ────────────────────────────────────
 
 namespace {
