@@ -154,6 +154,30 @@ target_link_libraries(test_filtered_reads
 )
 add_test(NAME test_filtered_reads COMMAND test_filtered_reads)
 
+# Test the host-only dehost call (unit tests, and charon dehost end to end on a small synthetic index)
+add_executable(test_host_only
+    test/test_host_only.cpp
+    test/model_defaults_stub.cpp
+)
+add_dependencies(test_host_only charon)
+target_include_directories(test_host_only
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/lib/include
+        ${gcem_SOURCE_DIR}/include
+        ${statslib_SOURCE_DIR}/include
+        ${unordered_dense_SOURCE_DIR}/include
+)
+target_compile_definitions(test_host_only PRIVATE CHARON_BIN="$<TARGET_FILE:charon>")
+target_link_libraries(test_host_only
+    PRIVATE
+        seqan3::seqan3
+        plog::plog
+        OpenMP::OpenMP_CXX
+        Catch2::Catch2WithMain
+)
+add_test(NAME test_host_only COMMAND test_host_only)
+
 # Test MemoryManager
 add_executable(test_memory_manager
     test/test_memory_manager.cpp

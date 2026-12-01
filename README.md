@@ -91,16 +91,23 @@ charon dehost -t 8 --db <example.tab.w41k19.idx> <reads.fq.gz> --extract microbi
 #### Host-only index
 
 An index with only the host category (a single `human` or `host` category in the tab file) can also be used with `dehost`.
-There is no microbial category to compare against, so each read is called host or not host: a read is called host when the
-model supports it coming from the host distribution, and every other read is left uncalled (`U`). This is the closest
-equivalent to other host depletion tools, which also only look for the host, and is intended for evaluating how much the
-microbial category adds.
+There is no microbial category to compare against, so reads are called from the host category alone, in the same two-sided way
+as with a full index:
+- `human` (or `host`) when the read has enough host-unique hits (`--confidence`) and the model supports it coming from the host;
+- `non_host` when the read has almost no host-unique hits (below `--host_unique_prop_lo_threshold`) and the model supports it not
+  coming from the host;
+- otherwise the read is left uncalled (`U`), e.g. a short read that looks like host but has too few host-unique hits to be called.
+
+Reads filtered for length or quality have status `F`, as with a full index. This is the closest equivalent to other host depletion
+tools, which also only look for the host, and is intended for evaluating how much the microbial category adds.
 
 ```
 charon dehost -t 8 --db <host_only.tab.w41k19.idx> <reads.fq.gz> --extract all --prefix <prefix>
 ```
 
-Reads which are not called host are extracted as `<prefix>_non_host`. `classify` still needs at least two categories.
+Reads called `non_host` are extracted as `<prefix>_non_host`. Like the uncalled reads of a full index, uncalled and filtered reads
+are not extracted. Add `--keep-uncalled` to also write the uncalled reads to `<prefix>_non_host`, i.e. keep every read that passes
+the filter and is not called host (the behaviour of earlier versions). `classify` still needs at least two categories.
 
 ## Installation
 
@@ -172,7 +179,7 @@ Outputs:
 
 1. `[U,C,F]` unclassified, classified, or filtered
 2. `read_id`
-3. `call` which of the index categories it has been called as ("" if no call)
+3. `call` which of the index categories it has been called as, or `non_host` for a host-only index ("" if no call)
 4. `length` length of read
 5. `num_hashes` number of hashed kmers in the read
 6. `mean_quality` mean quality of the read
@@ -184,7 +191,7 @@ The probability score is the relative probability of seeing the number of unique
 
 Reads removed before classification, because they are shorter than `--min_length` (for a pair, either read) or have a mean quality below `--min_quality`, are not dropped: each has a row with status `F`, so every read of the input appears in the table. For these rows `call` is empty, `num_hashes` and `confidence_score` are 0, `compression` is `NA`, and `details` holds the reason, `filter:too_short` or `filter:low_quality`. `length` is the sum of both reads for a pair. Filtered reads are not extracted.
 
-If `extract_file` and `--prefix` specified, will output a file with a subset of input reads belonging to the names index category. Specifying `--extract all` will generate a file for both host and microbial reads (excludes unclassified, except for a host-only index where the reads which are not host are written as `non_host`).
+If `extract_file` and `--prefix` specified, will output a file with a subset of input reads belonging to the names index category. Specifying `--extract all` will generate a file for both host and microbial reads (excludes unclassified; for a host-only index the categories are `human` and `non_host`, and `--keep-uncalled` adds the unclassified reads to `non_host`).
 
 ---
 
