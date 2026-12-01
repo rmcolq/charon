@@ -27,7 +27,7 @@ struct ClassifyArguments {
     std::string dist{"beta"};
 
     // thresholds for filtering
-    float min_quality{10.0};
+    float min_quality{7.0};
     uint32_t min_length{140};
     float min_compression{0.15};
     uint8_t confidence_threshold{2};
