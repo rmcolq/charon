@@ -28,7 +28,6 @@ TEST_CASE("mean quality is the phred score of the mean error probability", "[mea
     // Half Q30 and half Q5 bases: the arithmetic mean would be 17.5
     const auto record = record_of({30, 30, 5, 5});
     REQUIRE_THAT(mean_phred_quality(record), WithinAbs(8.0, 0.01));
-    REQUIRE_THAT(mean_quality_of_phreds(std::vector<int>{30, 5}), WithinAbs(8.0, 0.01));
 }
 
 TEST_CASE("a read of uniform quality Q has mean quality Q", "[mean_quality]") {
@@ -45,7 +44,7 @@ TEST_CASE("a pair's mean quality is over the bases of both reads", "[mean_qualit
     const auto mate2 = record_of({5});
     const float pair = mean_phred_quality(mate1, mate2);
     // the same as one read holding all four bases
-    REQUIRE_THAT(pair, WithinAbs(mean_quality_of_phreds(std::vector<int>{30, 30, 30, 5}), 1e-5));
+    REQUIRE_THAT(pair, WithinAbs(mean_phred_quality(record_of({30, 30, 30, 5})), 1e-5));
     REQUIRE_THAT(pair, WithinAbs(10.98, 0.01));
     // not the length-weighted mean of the two reads' mean qualities (23.75)
     const float weighted = (3 * mean_phred_quality(mate1) + 1 * mean_phred_quality(mate2)) / 4.0f;
