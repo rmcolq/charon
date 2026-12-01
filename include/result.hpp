@@ -21,6 +21,7 @@
 struct ResultSummary {
     std::vector<uint64_t> classified_counts;
     uint64_t unclassified_count{0};
+    uint64_t non_host_count{0};  // reads called non_host by a host-only index
     uint64_t extracted_count{0};
 
     ResultSummary(const uint8_t size) :
@@ -51,6 +52,8 @@ private:
     int num_threads_{1};
 
     bool run_extract_;
+    // Host-only index with --keep-uncalled: uncalled reads are extracted with the reads called non_host
+    bool extract_uncalled_as_non_host_{false};
     // Set (release) once stats_model_ is trained; after that reads can be classified without the
     // add_read_to_results lock, because the model is only read from then on.
     std::atomic<bool> model_ready_{false};
@@ -92,7 +95,8 @@ public:
             result_summary_(summary.num_categories()),
             cache_byte_budget_(opt.cache_byte_budget),
             num_threads_(opt.threads),
-            run_extract_(opt.run_extract) {
+            run_extract_(opt.run_extract),
+            extract_uncalled_as_non_host_(opt.keep_uncalled and summary.num_categories() == 1) {
         result_summary_.classified_counts.reserve(summary.num_categories());  // Pre-allocate
         stats_model_ = StatsModel(opt, summary);
         if (opt.run_extract) {
@@ -137,12 +141,17 @@ public:
 #pragma omp critical(update_result_count)
         {
             const auto &call = read_entry.call();
-            if (call < std::numeric_limits<uint8_t>::max()) {
+            if (call == non_host_call) {
+                result_summary_.non_host_count += 1;
+            } else if (call < std::numeric_limits<uint8_t>::max()) {
                 result_summary_.classified_counts[call] += 1;
             } else {
                 result_summary_.unclassified_count += 1;
             }
         }
+        // The returned value chooses the extract file
+        if (extract_uncalled_as_non_host_ and read_entry.call() == std::numeric_limits<uint8_t>::max())
+            return non_host_call;
         return read_entry.call();
 
     }
@@ -298,6 +307,8 @@ public:
             const auto &category = input_summary_.categories.at(i);
             PLOG_INFO << category << " :\t\t" << result_summary_.classified_counts.at(i);
         }
+        if (input_summary_.num_categories() == 1)
+            PLOG_INFO << non_host_name << " :\t\t" << result_summary_.non_host_count;
         PLOG_INFO << "unclassified :\t" << result_summary_.unclassified_count;
     }
 };
