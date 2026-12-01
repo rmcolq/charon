@@ -285,7 +285,7 @@ void setup_dehost_subcommand(CLI::App &app) {
             ->capture_default_str();
 
     dehost_subcommand
-            ->add_option("--min_quality", opt->min_quality, "Minimum read quality to classify.")
+            ->add_option("--min_quality", opt->min_quality, "Minimum mean read quality to classify, the phred score of the mean base error probability (over both reads for a pair).")
             ->type_name("INT")
             ->capture_default_str();
 

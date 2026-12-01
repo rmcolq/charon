@@ -154,6 +154,21 @@ target_link_libraries(test_filtered_reads
 )
 add_test(NAME test_filtered_reads COMMAND test_filtered_reads)
 
+# Test the mean quality of reads
+add_executable(test_mean_quality
+    test/test_mean_quality.cpp
+)
+target_include_directories(test_mean_quality
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
+)
+target_link_libraries(test_mean_quality
+    PRIVATE
+        seqan3::seqan3
+        Catch2::Catch2WithMain
+)
+add_test(NAME test_mean_quality COMMAND test_mean_quality)
+
 # Test MemoryManager
 add_executable(test_memory_manager
     test/test_memory_manager.cpp

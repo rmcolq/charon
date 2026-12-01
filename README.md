@@ -149,7 +149,7 @@ Options:
   -d,--dist STRING                      Probability distribution to use for modelling. [default: kde]
   
   --min_length INT                      Minimum read length to classify (per mate for paired reads, default 70 when paired). [default: 140]
-  --min_quality INT                     Minimum read quality to classify. [default: 15]
+  --min_quality INT                     Minimum mean read quality to classify, the phred score of the mean base error probability (over both reads for a pair). [default: 7]
   --min_compression FLOAT               Minimum read gzip compression ratio to classify, a measure of how much information is in the read (default 0.3 when paired). [default: 0]
   --confidence INT                      Minimum difference between the top 2 unique hit counts. [default: 7]
   --host_unique_prop_lo_threshold FLOAT Require non-host reads to have unique host proportion below this threshold for classification (default 0.05 when paired). [default: 0.04]
@@ -168,6 +168,11 @@ chosen so that, in a real-read Illumina mixture of human, MTB and Zymo runs, no 
 human by BLAST; they cost about 0.4 points of microbial pairs there. `--min_length` applies to each mate, so it must
 be below the mate length.
 
+`--min_quality` is compared with the read's `mean_quality` (see Outputs), the phred score of its mean base error
+probability. Up to v1.1.8 this was the arithmetic mean of the phred scores, with defaults of 15 for `dehost` and 10
+for `classify`. The new default of 7 filters about as many reads as the old 15 did on simulated nanopore reads, where
+the old cut-off of 15 corresponded to about Q7 on the new scale.
+
 Outputs:
 
 1. `[U,C,F]` unclassified, classified, or filtered
@@ -175,7 +180,7 @@ Outputs:
 3. `call` which of the index categories it has been called as ("" if no call)
 4. `length` length of read
 5. `num_hashes` number of hashed kmers in the read
-6. `mean_quality` mean quality of the read
+6. `mean_quality` mean quality of the read: the phred score of the mean base error probability, `-10 log10(mean(10^(-q/10)))` over its base qualities (over the bases of both reads for a pair), as reported by Dorado and NanoPlot. Releases up to v1.1.8 reported the arithmetic mean of the phred scores instead, which is much higher for reads with a mix of good and bad bases (half Q30 and half Q5 bases give 17.5 by the arithmetic mean but 8.0 by error probability).
 7. `confidence_score` the difference between the number of hits assigned uniquely to called category vs next highest (capped at 255). 
 7. `compression` the gzip compression ratio of the read, a measure of the information/complexity of the read.
 8. `details` a space separated breakdown. For each category, lists `category_name:count_hits:proportion_of_hits_for_category:proportion_of_hits_unique_to_category:assigned_probability`. 

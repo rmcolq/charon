@@ -17,6 +17,7 @@
 
 #include <plog/Log.h>
 
+#include "mean_quality.hpp"
 #include "read_entry.hpp"
 #include "index.hpp"
 #include "utils.hpp"
@@ -40,19 +41,6 @@ struct ReadMetadata {
         : read_id(std::move(id)), length(len), mean_quality(qual), 
           compression_ratio(comp), is_valid(valid) {}
 };
-
-/**
- * @brief Mean phred quality of a record (0 for a record without qualities)
- */
-template<typename record_type>
-float mean_phred_quality(const record_type& record) {
-    auto qualities = record.base_qualities() |
-                     std::views::transform([](auto quality) { return seqan3::to_phred(quality); });
-    const auto n = std::ranges::size(qualities);
-    if (n == 0)
-        return 0.0f;
-    return static_cast<float>(std::accumulate(qualities.begin(), qualities.end(), 0)) / static_cast<float>(n);
-}
 
 /**
  * @brief Extract metadata from a sequence record
@@ -83,13 +71,7 @@ ReadMetadata extract_read_metadata(const record_type& record,
     }
     
     // Compute mean quality
-    auto qualities = record.base_qualities() |
-                     std::views::transform([](auto quality) { return seqan3::to_phred(quality); });
-    auto sum = std::accumulate(qualities.begin(), qualities.end(), 0);
-    float mean_quality = 0.0f;
-    if (std::ranges::size(qualities) > 0) {
-        mean_quality = static_cast<float>(sum) / static_cast<float>(std::ranges::size(qualities));
-    }
+    const float mean_quality = mean_phred_quality(record);
     PLOG_VERBOSE << "Mean quality of read " << read_id << " is " << mean_quality;
     
     // Compute compression ratio
@@ -271,13 +253,7 @@ void process_read_batch(const std::vector<record_type>& records,
                 }
                 
                 // Compute mean quality
-                auto qualities = record.base_qualities() |
-                                 std::views::transform([](auto quality) { return seqan3::to_phred(quality); });
-                auto sum = std::accumulate(qualities.begin(), qualities.end(), 0);
-                float mean_quality = 0.0f;
-                if (std::ranges::size(qualities) > 0) {
-                    mean_quality = static_cast<float>(sum) / static_cast<float>(std::ranges::size(qualities));
-                }
+                const float mean_quality = mean_phred_quality(record);
                 
                 // Skip low quality reads
                 if (mean_quality < min_quality) {
@@ -397,29 +373,15 @@ void process_paired_read_batch(const std::vector<record_type>& records1,
                 // Skip invalid reads
                 if (length1 == 0 || length2 == 0 || length1 < min_length || length2 < min_length) {
                     const uint32_t pair_length = length1 + length2;
-                    const float pair_quality = pair_length > 0
-                        ? (mean_phred_quality(record1) * length1 + mean_phred_quality(record2) * length2) / static_cast<float>(pair_length)
-                        : 0.0f;
-                    result.print_filtered_read(read_id, pair_length, pair_quality, FilterReason::too_short);
+                    result.print_filtered_read(read_id, pair_length, mean_phred_quality(record1, record2), FilterReason::too_short);
                     continue;
                 }
-                
-                // Compute mean qualities
-                auto quals1 = record1.base_qualities() | std::views::transform([](auto q) { return seqan3::to_phred(q); });
-                auto quals2 = record2.base_qualities() | std::views::transform([](auto q) { return seqan3::to_phred(q); });
-                auto sum1 = std::accumulate(quals1.begin(), quals1.end(), 0);
-                auto sum2 = std::accumulate(quals2.begin(), quals2.end(), 0);
-                float mean_qual1 = (std::ranges::size(quals1) > 0) ? static_cast<float>(sum1) / static_cast<float>(std::ranges::size(quals1)) : 0.0f;
-                float mean_qual2 = (std::ranges::size(quals2) > 0) ? static_cast<float>(sum2) / static_cast<float>(std::ranges::size(quals2)) : 0.0f;
                 
                 // Combine metadata for paired reads
                 const uint32_t read_length = length1 + length2;
                 
-                // Combined mean quality
-                const float total_qual = (mean_qual1 * length1) + (mean_qual2 * length2);
-                const float mean_quality = (read_length > 0) 
-                    ? total_qual / static_cast<float>(read_length) 
-                    : 0.0f;
+                // Mean quality over all bases of both reads
+                const float mean_quality = mean_phred_quality(record1, record2);
                 
                 // Combined compression ratio
                 const auto combined_seq = sequence_to_string(record1.sequence()) + 
