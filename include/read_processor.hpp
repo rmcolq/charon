@@ -9,6 +9,7 @@
 #include <limits>
 #include <numeric>
 #include <algorithm>
+#include <cmath>
 
 #include <seqan3/search/views/minimiser_hash.hpp>
 #include <seqan3/io/sequence_file/input.hpp>
@@ -17,7 +18,6 @@
 
 #include <plog/Log.h>
 
-#include "mean_quality.hpp"
 #include "read_entry.hpp"
 #include "index.hpp"
 #include "utils.hpp"
@@ -41,6 +41,30 @@ struct ReadMetadata {
         : read_id(std::move(id)), length(len), mean_quality(qual), 
           compression_ratio(comp), is_valid(valid) {}
 };
+
+/**
+ * @brief Mean quality of a read, or of a read pair over the bases of both reads
+ *
+ * The phred score of the mean base error probability, Q = -10 log10(mean(10^(-q/10))),
+ * as reported by Dorado and NanoPlot. This is not the arithmetic mean of the phred scores,
+ * which is much higher for a read with a mix of good and bad bases (half Q30 and half Q5
+ * bases give 8.0, not 17.5). Returns 0 when there are no qualities.
+ */
+template<typename... record_types>
+float mean_phred_quality(const record_types&... records) {
+    double error_sum = 0.0;
+    std::size_t count = 0;
+    auto add = [&](const auto& record) {
+        for (auto && quality : record.base_qualities()) {
+            error_sum += std::pow(10.0, -seqan3::to_phred(quality) / 10.0);
+            ++count;
+        }
+    };
+    (add(records), ...);
+    if (count == 0)
+        return 0.0f;
+    return static_cast<float>(-10.0 * std::log10(error_sum / static_cast<double>(count)));
+}
 
 /**
  * @brief Extract metadata from a sequence record
