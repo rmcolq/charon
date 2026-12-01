@@ -321,6 +321,11 @@ void setup_dehost_subcommand(CLI::App &app) {
             ->type_name("FLOAT")
             ->capture_default_str();
 
+    dehost_subcommand->add_flag(
+            "--keep-uncalled", opt->keep_uncalled,
+            "Host-only index: also extract the uncalled (U) reads as non_host, i.e. keep every read which is not called "
+            "host and passes the read filter. By default only reads called non_host are extracted.");
+
     dehost_subcommand->add_option("--log", opt->log_file, "File for log")
             ->transform(make_absolute)
             ->type_name("FILE");
@@ -527,11 +532,15 @@ int dehost_main(DehostArguments &opt) {
     PLOG_INFO << "Found host at index " << +host_index << " in the index categories";
 
     // An index with only the host category has no microbial category to compare against, so reads are
-    // called host or not host. Reads which are not called host are extracted as "non_host".
+    // called host, non_host or left uncalled from the host category alone. Reads called non_host are extracted
+    // as "non_host" (with --keep-uncalled, the uncalled reads too).
     const bool host_only = index.num_categories() == 1;
     if (host_only)
-        PLOG_INFO << "The index has only the host category, so reads will be called host or not host";
-    const std::string non_host = "non_host";
+        PLOG_INFO << "The index has only the host category, so reads will be called host or non_host"
+                  << (opt.keep_uncalled ? "; uncalled reads are extracted as non_host" : "");
+    else if (opt.keep_uncalled)
+        PLOG_WARNING << "--keep-uncalled only applies to a host-only index, ignoring it";
+    const std::string &non_host = non_host_name;
 
     opt.run_extract = (opt.category_to_extract != "");
     auto categories = index.categories();
@@ -555,9 +564,8 @@ int dehost_main(DehostArguments &opt) {
 
         const auto extension = get_extension(opt.read_file);
         for (const auto &category: to_extract) {
-            // reads which are not called have the maximum category value
             const auto category_index = (host_only and category == non_host)
-                                        ? std::numeric_limits<uint8_t>::max()
+                                        ? non_host_call
                                         : index.get_category_index(category);
             if (opt.is_paired) {
                 opt.extract_category_to_file[category_index].push_back(

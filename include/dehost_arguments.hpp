@@ -41,6 +41,9 @@ struct DehostArguments {
     float min_proportion_difference{0.07};
     float min_prob_difference{0};
 
+    // Host-only index: also extract the uncalled reads as non_host (the earlier behaviour)
+    bool keep_uncalled{false};
+
     // Defaults for paired (Illumina) reads, used for any of these options not given explicitly.
     // Chosen so that no human pair left called microbial in a real-read Illumina mixture is human by BLAST.
     // min_length applies to each mate, so it must be below the mate length.
@@ -96,7 +99,8 @@ struct DehostArguments {
         ss += "\tconfidence_probability_threshold:\t\t" + std::to_string(confidence_probability_threshold) + "\n";
         ss += "\thost_unique_prop_lo_threshold:\t" + std::to_string(host_unique_prop_lo_threshold) + "\n";
         ss += "\tmin_proportion_difference:\t" + std::to_string(min_proportion_difference) + "\n";
-        ss += "\tmin_prob_difference:\t\t" + std::to_string(min_prob_difference) + "\n\n";
+        ss += "\tmin_prob_difference:\t\t" + std::to_string(min_prob_difference) + "\n";
+        ss += "\tkeep_uncalled:\t\t\t" + std::string(keep_uncalled ? "true" : "false") + "\n\n";
 
 
         ss += "\tlog_file:\t\t\t" + log_file + "\n";

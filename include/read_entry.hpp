@@ -5,6 +5,7 @@
 
 #include <sstream>
 #include <string>
+#include <limits>
 #include <algorithm>
 #include <bit>
 #include <ankerl/unordered_dense.h>
@@ -17,6 +18,21 @@
 #include <layout.hpp>
 #include <classify_stats.hpp>
 
+
+/// The call given to a read which a host-only index (one with only a host category) supports as not host.
+/// It is not a category of the index, so it has a value of its own, next to the "no call" value.
+inline constexpr uint8_t non_host_call = std::numeric_limits<uint8_t>::max() - 1;
+inline const std::string non_host_name{"non_host"};
+
+/// The outcome of calling a read against a host-only index
+enum class HostOnlyCall { host, non_host, uncalled };
+
+/// The name printed for a call: the category name, "non_host" for a host-only non-host call, or empty for no call
+inline std::string call_name(const InputSummary &summary, const uint8_t call) {
+    if (call == non_host_call)
+        return non_host_name;
+    return summary.category_name(call);
+}
 
 class ReadEntry {
 private:
@@ -323,43 +339,60 @@ public:
     }
 
     // Host-only index (a single host category, no microbial category). There is nothing to compare the host against,
-    // so the read is called host when the model supports it being from the host distribution rather than the
-    // negative one; every other read is left uncalled, i.e. it is not host. This is the host-only analogue of the
-    // first branch of call_host, with the missing category having no unique hits and probability 1 - host_prob.
+    // so both calls are made from the host category alone, as the host-only analogue of the two branches of call_host
+    // (the missing category has probability 1 - host_prob):
+    //  - host when the model supports the read coming from the host distribution and it has enough host-unique hits;
+    //  - non_host when the read has almost no host-unique hits (below host_unique_prop_lo_threshold) and the model
+    //    supports it not coming from the host. Confidence (the number of host-unique hits) is not required here, as a
+    //    non-host read is expected to have none;
+    //  - otherwise the read is left uncalled, e.g. a short read which looks like host but has too few host-unique hits
+    //    to be called host. Like the uncalled reads of a full index, these are not extracted as non_host.
+    // Reads below the quality, length and compression thresholds are left uncalled.
+    [[nodiscard]] static HostOnlyCall host_only_decision(const StatsModel &stats_model, const double host_unique_prop,
+                                                         const double host_prob, const uint8_t confidence,
+                                                         const float mean_quality, const uint32_t length,
+                                                         const float compression) {
+        if (mean_quality < stats_model.min_quality() or length < stats_model.min_length()
+            or compression < stats_model.min_compression())
+            return HostOnlyCall::uncalled;
+
+        const double other_prob = 1 - host_prob;
+        if (confidence >= stats_model.confidence_threshold()
+            and host_unique_prop > stats_model.min_proportion_difference()
+            and host_prob > other_prob
+            and host_prob - other_prob > stats_model.min_prob_difference()
+            and std::max(host_prob * confidence, static_cast<double>(confidence)) >=
+                stats_model.confidence_probability_threshold())
+            return HostOnlyCall::host;
+
+        if (host_unique_prop < stats_model.host_unique_prop_lo_threshold()
+            and other_prob > host_prob
+            and other_prob - host_prob > stats_model.min_prob_difference())
+            return HostOnlyCall::non_host;
+
+        return HostOnlyCall::uncalled;
+    }
+
     void call_host_only(const StatsModel &stats_model, const uint8_t host_index) {
         assert(probabilities_.size() == 1);
-
-        const double host_unique_prop = unique_proportions_.at(host_index);
-        const double host_prob = probabilities_.at(host_index);
-        const double other_prob = 1 - host_prob;
 
         const auto raw_confidence = unique_counts_.at(host_index);
         if (raw_confidence > std::numeric_limits<uint8_t>::max())
             confidence_score_ = std::numeric_limits<uint8_t>::max();
         else
             confidence_score_ = static_cast<uint8_t>(raw_confidence);
-        if (confidence_score_ < stats_model.confidence_threshold()) {
-            return;
-        }
 
-        if (mean_quality_ < stats_model.min_quality()) {
-            return;
+        switch (host_only_decision(stats_model, unique_proportions_.at(host_index), probabilities_.at(host_index),
+                                   confidence_score_, mean_quality_, length_, compression_)) {
+            case HostOnlyCall::host:
+                call_ = host_index;
+                break;
+            case HostOnlyCall::non_host:
+                call_ = non_host_call;
+                break;
+            case HostOnlyCall::uncalled:
+                break;
         }
-
-        if (length_ < stats_model.min_length()) {
-            return;
-        }
-
-        if (compression_ < stats_model.min_compression()) {
-            return;
-        }
-
-        if (host_unique_prop > stats_model.min_proportion_difference()
-            and host_prob > other_prob
-            and host_prob - other_prob > stats_model.min_prob_difference()
-            and std::max(host_prob * confidence_score_, static_cast<double>(confidence_score_)) >=
-                stats_model.confidence_probability_threshold())
-            call_ = host_index;
     }
 
     void apply_model(const StatsModel &stats_model) {
@@ -388,7 +421,7 @@ public:
     }
 
     void print_result(const InputSummary &summary) {
-        std::cout << read_id_ << "\t" << num_hashes_ << "\t" << summary.category_name(call_) << "\t"
+        std::cout << read_id_ << "\t" << num_hashes_ << "\t" << call_name(summary, call_) << "\t"
                   << +confidence_score_ << "\t";
         for (auto i = 0; i < summary.num_categories(); i++) {
             std::cout << summary.categories.at(i) << ":" << counts_.at(i) << ":" << probabilities_.at(i) << "\t";
@@ -417,7 +450,7 @@ public:
         else
             out << "C" << "\t";
         out.precision(6);
-        out << read_id_ << "\t" << summary.category_name(call_) << "\t" << length_ << "\t" << num_hashes_ << "\t"
+        out << read_id_ << "\t" << call_name(summary, call_) << "\t" << length_ << "\t" << num_hashes_ << "\t"
             << mean_quality_ << "\t" << +confidence_score_ << "\t" << compression_ << "\t";
         for (auto i = 0; i < summary.num_categories(); i++) {
             out << summary.categories.at(i) << ":" << counts_.at(i) << ":" << proportions_.at(i)
