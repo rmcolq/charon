@@ -54,10 +54,11 @@ struct DehostArguments {
     // Chosen so that no human pair left called microbial in a real-read Illumina mixture is human by BLAST.
     // min_length applies to each mate, so it must be below the mate length.
     static constexpr uint32_t paired_min_length{70};
-    static constexpr float paired_min_compression{0.3};
+    // 0.3 until the low-complexity guard below replaced it; kept as a paired default until the guard is confirmed
+    // sufficient on the full Hall Illumina runs
+    static constexpr float paired_min_compression{0};
     static constexpr float paired_host_unique_prop_lo_threshold{0.05};
     static constexpr float paired_min_proportion_difference{0.28};
-    // While paired min_compression is 0.3 these have no effect; they apply if that filter is lowered.
     static constexpr float paired_low_complexity_compression{0.3};
     static constexpr float paired_low_complexity_unique_prop{0.3};
 
