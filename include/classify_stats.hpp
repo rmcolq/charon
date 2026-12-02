@@ -408,6 +408,9 @@ private:
     float host_unique_prop_lo_threshold_;
     float min_proportion_difference_;
     float min_prob_difference_;
+    // the low-complexity guard on the non-host call (dehost only; off for classify)
+    float low_complexity_compression_{0};
+    float low_complexity_unique_prop_{0};
 
 
     std::vector<TrainingData> training_data_;
@@ -449,7 +452,9 @@ public:
             confidence_probability_threshold_(opt.confidence_probability_threshold),
             host_unique_prop_lo_threshold_(opt.host_unique_prop_lo_threshold),
             min_proportion_difference_(opt.min_proportion_difference),
-            min_prob_difference_(opt.min_prob_difference) {
+            min_prob_difference_(opt.min_prob_difference),
+            low_complexity_compression_(opt.low_complexity_compression),
+            low_complexity_unique_prop_(opt.low_complexity_unique_prop) {
         for (auto i = 0; i < summary.num_categories(); ++i) {
             models_.emplace_back(Model(i, opt.dist));
             training_data_.emplace_back(TrainingData(opt, i));
@@ -517,6 +522,14 @@ public:
 
     float min_prob_difference() const {
         return min_prob_difference_;
+    }
+
+    float low_complexity_compression() const {
+        return low_complexity_compression_;
+    }
+
+    float low_complexity_unique_prop() const {
+        return low_complexity_unique_prop_;
     }
 
     void train_model_at(const uint8_t &i) {

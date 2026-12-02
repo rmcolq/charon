@@ -15,6 +15,8 @@ TEST_CASE("paired reads take the paired default for every option not given", "[d
     REQUIRE(opt.min_compression == DehostArguments::paired_min_compression);
     REQUIRE(opt.host_unique_prop_lo_threshold == DehostArguments::paired_host_unique_prop_lo_threshold);
     REQUIRE(opt.min_proportion_difference == DehostArguments::paired_min_proportion_difference);
+    REQUIRE(opt.low_complexity_compression == DehostArguments::paired_low_complexity_compression);
+    REQUIRE(opt.low_complexity_unique_prop == DehostArguments::paired_low_complexity_unique_prop);
 }
 
 TEST_CASE("paired defaults leave options without a paired default unchanged", "[defaults]") {
@@ -33,6 +35,8 @@ TEST_CASE("an option given explicitly is not replaced by a paired default", "[de
     const float min_compression = single.min_compression + DehostArguments::paired_min_compression + 0.01f;
     const float lo = single.host_unique_prop_lo_threshold + DehostArguments::paired_host_unique_prop_lo_threshold + 0.01f;
     const float mpd = single.min_proportion_difference + DehostArguments::paired_min_proportion_difference + 0.01f;
+    const float lcc = single.low_complexity_compression + DehostArguments::paired_low_complexity_compression + 0.01f;
+    const float lcu = single.low_complexity_unique_prop + DehostArguments::paired_low_complexity_unique_prop + 0.01f;
 
     DehostArguments opt;
     opt.min_length = min_length;
@@ -43,11 +47,17 @@ TEST_CASE("an option given explicitly is not replaced by a paired default", "[de
     opt.host_unique_prop_lo_threshold_set = true;
     opt.min_proportion_difference = mpd;
     opt.min_proportion_difference_set = true;
+    opt.low_complexity_compression = lcc;
+    opt.low_complexity_compression_set = true;
+    opt.low_complexity_unique_prop = lcu;
+    opt.low_complexity_unique_prop_set = true;
     opt.apply_paired_defaults();
     REQUIRE(opt.min_length == min_length);
     REQUIRE(opt.min_compression == min_compression);
     REQUIRE(opt.host_unique_prop_lo_threshold == lo);
     REQUIRE(opt.min_proportion_difference == mpd);
+    REQUIRE(opt.low_complexity_compression == lcc);
+    REQUIRE(opt.low_complexity_unique_prop == lcu);
 }
 
 TEST_CASE("only the options given explicitly keep their value", "[defaults]") {
