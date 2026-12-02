@@ -161,11 +161,13 @@ Options:
   
   --min_length INT                      Minimum read length to classify (per mate for paired reads, default 70 when paired). [default: 140]
   --min_quality INT                     Minimum mean read quality to classify, the phred score of the mean base error probability (over both reads for a pair). [default: 7]
-  --min_compression FLOAT               Minimum read gzip compression ratio to classify, a measure of how much information is in the read (default 0.3 when paired). [default: 0]
+  --min_compression FLOAT               Minimum read gzip compression ratio to classify, a measure of how much information is in the read (default 0 when paired). [default: 0]
   --confidence INT                      Minimum difference between the top 2 unique hit counts. [default: 7]
   --host_unique_prop_lo_threshold FLOAT Require non-host reads to have unique host proportion below this threshold for classification (default 0.05 when paired). [default: 0.04]
   --min_proportion_diff FLOAT           Minimum difference between the proportion of (non-unique) kmers found in each category (default 0.28 when paired). [default: 0.07]
   --min_probability_diff FLOAT          Minimum difference between the probability found in each category. [default: 0]
+  --low_complexity_compression FLOAT    Reads with compression below this are called non-host only if at least --low_complexity_unique_prop of their k-mers are unique to the non-host category; otherwise they are left uncalled. 0 turns this off (default 0.3 when paired). [default: 0.25]
+  --low_complexity_unique_prop FLOAT    Minimum proportion of k-mers unique to the non-host category for a low-complexity read to be called non-host (default 0.3 when paired). [default: 0.3]
   
   --log FILE                            File for log
   -t,--threads INT                      Maximum number of threads to use. [default: ]
@@ -173,11 +175,23 @@ Options:
 ```
 
 The threshold defaults depend on the input. A single read file (nanopore) uses the `[default: …]` values. Paired read
-files (Illumina) use the "when paired" values for `--min_length`, `--min_compression`,
-`--host_unique_prop_lo_threshold` and `--min_proportion_diff`, unless the option is given. The paired defaults were
-chosen so that, in a real-read Illumina mixture of human, MTB and Zymo runs, no human pair left called microbial is
-human by BLAST; they cost about 0.4 points of microbial pairs there. `--min_length` applies to each mate, so it must
+files (Illumina) use the "when paired" values for `--min_length`, `--min_compression`, `--host_unique_prop_lo_threshold`,
+`--min_proportion_diff`, `--low_complexity_compression` and `--low_complexity_unique_prop`, unless the option is given. The paired defaults
+were chosen, together with a paired `--min_compression` of 0.3, so that in a real-read Illumina mixture of human, MTB
+and Zymo runs no human pair left called microbial is human by BLAST; they cost about 0.4 points of microbial pairs
+there. That paired `--min_compression` filter is now off (0), replaced by the low-complexity guard at 0.3 (see below),
+which still needs checking on the full Hall Illumina runs. `--min_length` applies to each mate, so it must
 be below the mate length.
+
+`--low_complexity_compression` and `--low_complexity_unique_prop` guard the non-host call against low-complexity
+host reads. Long AT-rich human repeats (GC near 3%, several kb) have few human-unique k-mers, so they were called
+microbial. A read with compression below 0.25 is now called non-host only if at least 30% of its k-mers are unique to
+the non-host category; otherwise it is left uncalled (`U`) and not extracted. Microbial reads keep a high non-host-unique
+share even when repetitive (a median of 0.64 for bacteria, against 0.12-0.17 for these human repeats). Unlike
+`--min_compression`, the guard does not stop a low-complexity read being called host. With a host-only index there is
+no non-host category, so the guard does not apply. Set `--low_complexity_compression 0` for the earlier behaviour.
+Paired reads use 0.3 for both values. Up to this version, paired reads instead had `--min_compression 0.3`, which left
+every read below 0.3 uncalled, whether host or not; give `--min_compression 0.3` for that behaviour.
 
 `--min_quality` is compared with the read's `mean_quality` (see Outputs), the phred score of its mean base error
 probability. Up to v1.1.8 this was the arithmetic mean of the phred scores, with defaults of 15 for `dehost` and 10

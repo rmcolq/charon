@@ -84,6 +84,42 @@ TEST_CASE("host-only: reads below the quality, length or compression thresholds 
     }
 }
 
+// ─── The low-complexity guard on the non-host call (two-category index) ─────
+
+namespace {
+StatsModel two_category_model(const DehostArguments &opt = DehostArguments{}) {
+    InputSummary summary;
+    summary.categories = {"human", "microbial"};
+    return StatsModel(opt, summary);
+}
+}
+
+TEST_CASE("low-complexity guard: a repetitive read with few non-host-unique k-mers is not called non-host", "[low_complexity]") {
+    const auto model = two_category_model();
+    // e.g. the AT-rich (GC ~3%) multi-kb human reads at chr11:8.65 Mb: compression ~0.2, microbial unique share ~0.15
+    CHECK(ReadEntry::fails_low_complexity_guard(model, model.low_complexity_compression() - 0.05f,
+                                                model.low_complexity_unique_prop() / 2));
+}
+
+TEST_CASE("low-complexity guard: a repetitive read with many non-host-unique k-mers can be called non-host", "[low_complexity]") {
+    const auto model = two_category_model();
+    // e.g. an AT-rich genome in the index, such as Plasmodium
+    CHECK_FALSE(ReadEntry::fails_low_complexity_guard(model, model.low_complexity_compression() - 0.05f,
+                                                      model.low_complexity_unique_prop() + 0.1));
+}
+
+TEST_CASE("low-complexity guard: a complex read is not affected by its non-host-unique share", "[low_complexity]") {
+    const auto model = two_category_model();
+    CHECK_FALSE(ReadEntry::fails_low_complexity_guard(model, good_compression, 0.0));
+}
+
+TEST_CASE("low-complexity guard: a compression threshold of 0 turns the guard off", "[low_complexity]") {
+    DehostArguments opt;
+    opt.low_complexity_compression = 0;
+    const auto model = two_category_model(opt);
+    CHECK_FALSE(ReadEntry::fails_low_complexity_guard(model, 0.01f, 0.0));
+}
+
 TEST_CASE("the non_host call has its own name and is not a category", "[host_only]") {
     InputSummary summary;
     summary.categories = {"human"};

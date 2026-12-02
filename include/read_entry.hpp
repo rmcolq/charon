@@ -340,8 +340,22 @@ public:
                  and host_prob < other_prob
                  and other_prob - host_prob > stats_model.min_prob_difference()
                  and std::max(other_prob * confidence_score_, static_cast<double>(confidence_score_)) >=
-                     stats_model.confidence_probability_threshold())
+                     stats_model.confidence_probability_threshold()) {
+            if (fails_low_complexity_guard(stats_model, compression_, other_unique_prop)) {
+                PLOG_DEBUG << read_id_ << " has compression " << compression_ << " and non-host unique proportion "
+                           << other_unique_prop << " so is left uncalled as low complexity";
+                return;
+            }
             call_ = other_index;
+        }
+    }
+
+    // The low-complexity guard on the non-host call (see DehostArguments::low_complexity_compression): true when a
+    // read is too repetitive, and has too few k-mers unique to the non-host category, to be called non-host
+    [[nodiscard]] static bool fails_low_complexity_guard(const StatsModel &stats_model, const float compression,
+                                                         const double non_host_unique_prop) {
+        return compression < stats_model.low_complexity_compression()
+               and non_host_unique_prop < stats_model.low_complexity_unique_prop();
     }
 
     // Host-only index (a single host category, no microbial category). There is nothing to compare the host against,

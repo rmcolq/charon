@@ -321,6 +321,23 @@ void setup_dehost_subcommand(CLI::App &app) {
             ->type_name("FLOAT")
             ->capture_default_str();
 
+    auto *low_complexity_compression_option = dehost_subcommand
+            ->add_option("--low_complexity_compression", opt->low_complexity_compression,
+                         "Reads with compression below this are called non-host only if at least "
+                         "--low_complexity_unique_prop of their k-mers are unique to the non-host category; otherwise "
+                         "they are left uncalled. 0 turns this off (" +
+                         paired_default(DehostArguments::paired_low_complexity_compression) + ").")
+            ->type_name("FLOAT")
+            ->capture_default_str();
+
+    auto *low_complexity_unique_prop_option = dehost_subcommand
+            ->add_option("--low_complexity_unique_prop", opt->low_complexity_unique_prop,
+                         "Minimum proportion of k-mers unique to the non-host category for a low-complexity read to be "
+                         "called non-host (" +
+                         paired_default(DehostArguments::paired_low_complexity_unique_prop) + ").")
+            ->type_name("FLOAT")
+            ->capture_default_str();
+
     dehost_subcommand->add_flag(
             "--keep-uncalled", opt->keep_uncalled,
             "Host-only index: also extract the uncalled (U) reads as non_host, i.e. keep every read which is not called "
@@ -340,11 +357,14 @@ void setup_dehost_subcommand(CLI::App &app) {
 
     // Set the function that will be called when this subcommand is issued.
     dehost_subcommand->callback([opt, min_length_option, min_compression_option, host_unique_prop_lo_threshold_option,
-                                 min_proportion_diff_option]() {
+                                 min_proportion_diff_option, low_complexity_compression_option,
+                                 low_complexity_unique_prop_option]() {
         opt->min_length_set = min_length_option->count() > 0;
         opt->min_compression_set = min_compression_option->count() > 0;
         opt->host_unique_prop_lo_threshold_set = host_unique_prop_lo_threshold_option->count() > 0;
         opt->min_proportion_difference_set = min_proportion_diff_option->count() > 0;
+        opt->low_complexity_compression_set = low_complexity_compression_option->count() > 0;
+        opt->low_complexity_unique_prop_set = low_complexity_unique_prop_option->count() > 0;
         // A failed run (e.g. the index does not fit in memory) must give a non-zero exit status
         const int status = dehost_main(*opt);
         if (status != 0)

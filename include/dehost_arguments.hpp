@@ -40,6 +40,12 @@ struct DehostArguments {
     float host_unique_prop_lo_threshold{0.04};
     float min_proportion_difference{0.07};
     float min_prob_difference{0};
+    // Low-complexity guard on the non-host call: a read whose compression is below low_complexity_compression is only
+    // called non-host if at least low_complexity_unique_prop of its k-mers are unique to the non-host category,
+    // otherwise it is left uncalled. Long AT-rich human repeats have few human-unique k-mers and were called microbial,
+    // while microbial reads keep a high non-host-unique share even when they are repetitive. 0 turns the guard off.
+    float low_complexity_compression{0.25};
+    float low_complexity_unique_prop{0.3};
 
     // Host-only index: also extract the uncalled reads as non_host (the earlier behaviour)
     bool keep_uncalled{false};
@@ -48,15 +54,21 @@ struct DehostArguments {
     // Chosen so that no human pair left called microbial in a real-read Illumina mixture is human by BLAST.
     // min_length applies to each mate, so it must be below the mate length.
     static constexpr uint32_t paired_min_length{70};
-    static constexpr float paired_min_compression{0.3};
+    // 0.3 until the low-complexity guard below replaced it; kept as a paired default until the guard is confirmed
+    // sufficient on the full Hall Illumina runs
+    static constexpr float paired_min_compression{0};
     static constexpr float paired_host_unique_prop_lo_threshold{0.05};
     static constexpr float paired_min_proportion_difference{0.28};
+    static constexpr float paired_low_complexity_compression{0.3};
+    static constexpr float paired_low_complexity_unique_prop{0.3};
 
     // true when the option was given explicitly, so a paired default does not replace it
     bool min_length_set{false};
     bool min_compression_set{false};
     bool host_unique_prop_lo_threshold_set{false};
     bool min_proportion_difference_set{false};
+    bool low_complexity_compression_set{false};
+    bool low_complexity_unique_prop_set{false};
 
     void apply_paired_defaults() {
         if (not min_length_set)
@@ -67,6 +79,10 @@ struct DehostArguments {
             host_unique_prop_lo_threshold = paired_host_unique_prop_lo_threshold;
         if (not min_proportion_difference_set)
             min_proportion_difference = paired_min_proportion_difference;
+        if (not low_complexity_compression_set)
+            low_complexity_compression = paired_low_complexity_compression;
+        if (not low_complexity_unique_prop_set)
+            low_complexity_unique_prop = paired_low_complexity_unique_prop;
     }
 
 
@@ -100,6 +116,8 @@ struct DehostArguments {
         ss += "\thost_unique_prop_lo_threshold:\t" + std::to_string(host_unique_prop_lo_threshold) + "\n";
         ss += "\tmin_proportion_difference:\t" + std::to_string(min_proportion_difference) + "\n";
         ss += "\tmin_prob_difference:\t\t" + std::to_string(min_prob_difference) + "\n";
+        ss += "\tlow_complexity_compression:\t" + std::to_string(low_complexity_compression) + "\n";
+        ss += "\tlow_complexity_unique_prop:\t" + std::to_string(low_complexity_unique_prop) + "\n";
         ss += "\tkeep_uncalled:\t\t\t" + std::string(keep_uncalled ? "true" : "false") + "\n\n";
 
 
